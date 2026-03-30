@@ -1,0 +1,17 @@
+groq
+prompt_toolkit
+rich
+pyyaml
+python-dotenv
+psycopg2-binary
+google-api-python-client
+google-auth-oauthlib
+google-auth-httplib2
+dateparser
+pytz
+APScheduler
+SQLAlchemy
+notion-client
+chromadb
+sentence-transformers
+duckduckgo-search

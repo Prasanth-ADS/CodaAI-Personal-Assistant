@@ -1,0 +1,41 @@
+groq_api_key: null
+model: "mixtral-8x7b-32768"
+user_name: "Test User"
+timezone: "America/New_York"
+database:
+  host: localhost
+  port: 5432
+  name: pa_assistant
+  user: pa_user
+  password: '75300'
+calendar:
+  working_hours_start: "09:00"
+  working_hours_end: "18:00"
+  default_event_duration: 60
+  travel_buffer_minutes: 30
+notion:
+  api_key: "your_notion_integration_token"
+  tasks_database_id: "your_database_id"
+  projects_database_id: "your_database_id"
+tasks:
+  default_priority: "medium"
+  nudge_time: "08:00"
+  upcoming_warning_days: 3
+  backup_to_markdown: true
+email:
+  vip_check_interval_minutes: 30
+  digest_max_emails: 20
+  urgency_threshold: 3
+  followup_check_days: 7
+  working_hours_only: true
+search:
+  engine: duckduckgo
+  brave_api_key: null
+  max_results: 5
+  safe_search: true
+knowledge:
+  embedding_model: all-MiniLM-L6-v2
+  storage_path: data/knowledge
+  similarity_threshold: 0.75
+  auto_inject_context: true
+  max_context_notes: 2
