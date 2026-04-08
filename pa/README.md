@@ -89,3 +89,89 @@ macros:
     - /tasks
 ```
 Typing `/macro /morning_routine` will sequentially run `/clear`, `/brief`, and `/tasks` automatically.
+
+## Task Management (Phase 3)
+
+No external accounts needed - all tasks stored locally.
+
+### File locations
+
+data/tasks/tasks.md      - all active tasks  
+data/tasks/projects.md   - all projects  
+data/tasks/archive.md    - completed tasks (auto-archived)  
+data/meetings/           - saved meeting notes
+
+### Task format
+
+You can edit `data/tasks/tasks.md` directly using one task per line:
+
+```markdown
+- [ ] [id:abcd1234] Finish release notes @work #docs due(2026-03-31T09:00:00) priority(high) tracked(45) created(2026-03-30T18:10:00)
+```
+
+Format details:
+- `- [ ]` or `- [x]` controls open/done state.
+- `[id:...]` is the short task id.
+- `@project` sets project.
+- `#tag` adds tags.
+- `due(...)` sets due datetime.
+- `priority(high|medium|low)` sets priority.
+- `tracked(...)` stores tracked minutes.
+- `created(...)` stores created timestamp.
+
+### Phase 3 Commands
+
+- `/tasks`  
+   Example: `/tasks`
+- `/tasks list`  
+   Example: `/tasks list`
+- `/tasks today`  
+   Example: `/tasks today`
+- `/tasks week`  
+   Example: `/tasks week`
+- `/tasks project <name>`  
+   Example: `/tasks project Launch`
+- `/tasks search <query>`  
+   Example: `/tasks search invoice`
+
+- `/task add <title> [due:] [priority:] [project:] [#tags]`  
+   Example: `/task add Draft roadmap due:tomorrow 9am priority:high project:Strategy #planning`
+- `/task done <title>`  
+   Example: `/task done Draft roadmap`
+- `/task edit <title>`  
+   Example: `/task edit Draft roadmap`
+- `/task delete <title>`  
+   Example: `/task delete Draft roadmap`
+- `/task move <title> <status>`  
+   Example: `/task move Draft roadmap in_progress`
+
+- `/timer start <task>`  
+   Example: `/timer start Draft roadmap`
+- `/timer stop`  
+   Example: `/timer stop`
+- `/timer status`  
+   Example: `/timer status`
+- `/timer log`  
+   Example: `/timer log`
+
+- `/projects`  
+   Example: `/projects`
+- `/projects add <name>`  
+   Example: `/projects add Strategy`
+- `/projects <name>`  
+   Example: `/projects Strategy`
+
+- `/kanban`  
+   Example: `/kanban`
+- `/kanban <project>`  
+   Example: `/kanban Strategy`
+
+- `/meeting`  
+   Example: `/meeting`
+- `/meeting history`  
+   Example: `/meeting history`
+
+### Editing tasks directly
+
+You can edit `data/tasks/tasks.md` in any text editor.
+The assistant reads it fresh on every command - no sync needed.

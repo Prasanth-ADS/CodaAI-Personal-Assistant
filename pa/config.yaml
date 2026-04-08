@@ -1,41 +1,96 @@
-groq_api_key: null
+groq_api_key: ""
 model: "mixtral-8x7b-32768"
-user_name: "Test User"
+user_name: "Prasanth"
+user_email: "prasanthselvaads@gmail.com"
 timezone: "America/New_York"
+
 database:
-  host: localhost
+  host: "localhost"
   port: 5432
-  name: pa_assistant
-  user: pa_user
-  password: '75300'
+  name: "pa_assistant"
+  user: "pa_user"
+  password: "0406"
+
 calendar:
+  working_hours:
+    start: "09:00"
+    end: "18:00"
+  duration: 60
+  buffer: 30
   working_hours_start: "09:00"
   working_hours_end: "18:00"
   default_event_duration: 60
   travel_buffer_minutes: 30
-notion:
-  api_key: "your_notion_integration_token"
-  tasks_database_id: "your_database_id"
-  projects_database_id: "your_database_id"
-tasks:
-  default_priority: "medium"
-  nudge_time: "08:00"
-  upcoming_warning_days: 3
-  backup_to_markdown: true
+
 email:
+  vip_check_interval: 30
+  digest_max: 20
+  urgency_threshold: 3
   vip_check_interval_minutes: 30
   digest_max_emails: 20
-  urgency_threshold: 3
-  followup_check_days: 7
-  working_hours_only: true
-search:
-  engine: duckduckgo
-  brave_api_key: null
-  max_results: 5
-  safe_search: true
+
+tasks:
+  default_priority: medium
+  nudge_time: "08:00"
+  upcoming_warning_days: 2
+  timer_reminder_minutes: 90
+  archive_after_days: 7
+  meetings_dir: data/meetings
+
 knowledge:
-  embedding_model: all-MiniLM-L6-v2
-  storage_path: data/knowledge
+  embedding_model: "all-MiniLM-L6-v2"
+  storage_path: "data/knowledge"
+  threshold: 0.75
   similarity_threshold: 0.75
-  auto_inject_context: true
-  max_context_notes: 2
+
+search:
+  engine: "duckduckgo"
+  brave_api_key: ""
+  max_results: 5
+
+slack:
+  bot_token: "xoxb-your-token"
+  default_channel: "general"
+  notification_channel: "personal-assistant"
+
+journal:
+  daily_prompt: true
+  reflection: true
+  streak_reminder: true
+
+habits:
+  reminder_time: "21:00"
+  show_on_startup: true
+
+goals:
+  check_in_frequency: "weekly"
+  ai_planning: true
+
+voice:
+  enabled: false
+  model: "base"
+  language: "en"
+  record_seconds: 10
+
+workflows:
+  check_interval_minutes: 15
+  check_interval: 15
+  
+
+github:
+  token: ""
+
+notifications:
+  reminder_alerts: true
+  deadline_nudges: true
+  vip_email_alerts: true
+  daily_brief_alert: true
+  habit_reminders: true
+  timer_warnings: true
+
+telegram:
+  bot_token: "your-bot-token"
+  chat_id: "your-chat-id"
+  enabled: true
+  notify_on_startup: true
+

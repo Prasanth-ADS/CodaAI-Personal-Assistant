@@ -1,6 +1,7 @@
 """Memory module for handling context and history based on PostgreSQL."""
 
 import traceback
+from contextlib import suppress
 import psycopg2
 from psycopg2.extras import Json
 from rich.console import Console
@@ -35,7 +36,11 @@ def get_connection():
         raise
 
 def init_db():
-    """Create necessary tables if they do not exist."""
+    """Create necessary tables if they do not exist.
+
+    Task data stored in data/tasks/ as Markdown.
+    """
+    should_seed_journal_prompts = False
     try:
         conn = get_connection()
         with conn:
@@ -103,6 +108,16 @@ def init_db():
                     )
                 ''')
                 cur.execute('''
+                    CREATE TABLE IF NOT EXISTS mood_logs (
+                        id SERIAL PRIMARY KEY,
+                        logged_date DATE NOT NULL DEFAULT CURRENT_DATE,
+                        mood VARCHAR(20) NOT NULL,
+                        energy VARCHAR(20),
+                        note TEXT,
+                        logged_at TIMESTAMPTZ DEFAULT NOW()
+                    )
+                ''')
+                cur.execute('''
                     CREATE TABLE IF NOT EXISTS habits (
                         id SERIAL PRIMARY KEY,
                         name VARCHAR(200) NOT NULL,
@@ -125,6 +140,68 @@ def init_db():
                         UNIQUE(habit_id, logged_date)
                     )
                 ''')
+                cur.execute('''
+                    CREATE TABLE IF NOT EXISTS goals (
+                        id SERIAL PRIMARY KEY,
+                        title VARCHAR(200) NOT NULL,
+                        description TEXT,
+                        category VARCHAR(100),
+                        target_date DATE,
+                        status VARCHAR(20) DEFAULT 'active',
+                        progress INT DEFAULT 0,
+                        created_at TIMESTAMPTZ DEFAULT NOW(),
+                        updated_at TIMESTAMPTZ DEFAULT NOW()
+                    )
+                ''')
+                cur.execute('''
+                    CREATE TABLE IF NOT EXISTS milestones (
+                        id SERIAL PRIMARY KEY,
+                        goal_id INT REFERENCES goals(id),
+                        title VARCHAR(200) NOT NULL,
+                        due_date DATE,
+                        completed BOOLEAN DEFAULT FALSE,
+                        completed_at TIMESTAMPTZ,
+                        created_at TIMESTAMPTZ DEFAULT NOW()
+                    )
+                ''')
+                cur.execute('''
+                    CREATE TABLE IF NOT EXISTS goal_updates (
+                        id SERIAL PRIMARY KEY,
+                        goal_id INT REFERENCES goals(id),
+                        update_text TEXT NOT NULL,
+                        progress_at_update INT,
+                        logged_at TIMESTAMPTZ DEFAULT NOW()
+                    )
+                ''')
+                cur.execute('''
+                    CREATE TABLE IF NOT EXISTS workflows (
+                        id SERIAL PRIMARY KEY,
+                        name VARCHAR(200) NOT NULL,
+                        trigger_type VARCHAR(50) NOT NULL,
+                        trigger_config JSONB NOT NULL,
+                        action_type VARCHAR(50) NOT NULL,
+                        action_config JSONB NOT NULL,
+                        active BOOLEAN DEFAULT TRUE,
+                        run_count INT DEFAULT 0,
+                        last_run TIMESTAMPTZ,
+                        created_at TIMESTAMPTZ DEFAULT NOW()
+                    )
+                ''')
+                cur.execute('''
+                    CREATE TABLE IF NOT EXISTS workflow_logs (
+                        id SERIAL PRIMARY KEY,
+                        workflow_id INT REFERENCES workflows(id),
+                        triggered_at TIMESTAMPTZ DEFAULT NOW(),
+                        success BOOLEAN,
+                        result TEXT
+                    )
+                ''')
+
+                # Clean up legacy Notion-specific tables from older task backends.
+                cur.execute("DROP TABLE IF EXISTS notion_tasks")
+                cur.execute("DROP TABLE IF EXISTS notion_projects")
+                cur.execute("DROP TABLE IF EXISTS notion_sync_log")
+                cur.execute("DROP TABLE IF EXISTS notion_cache")
 
                 # Phase 4 safety check: verify all required tables exist.
                 required_tables = [
@@ -135,8 +212,14 @@ def init_db():
                     "nudge_log",
                     "journal_entries",
                     "journal_prompts",
+                    "mood_logs",
                     "habits",
                     "habit_logs",
+                    "goals",
+                    "milestones",
+                    "goal_updates",
+                    "workflows",
+                    "workflow_logs",
                 ]
                 cur.execute(
                     """
@@ -148,9 +231,18 @@ def init_db():
                     (required_tables,),
                 )
                 existing = {row[0] for row in cur.fetchall()}
-                missing = [name for name in required_tables if name not in existing]
-                if missing:
+                if missing := [name for name in required_tables if name not in existing]:
                     raise RuntimeError(f"Missing required tables after init_db: {', '.join(missing)}")
+
+                cur.execute("SELECT COUNT(*) FROM journal_prompts")
+                prompt_count = int((cur.fetchone() or [0])[0] or 0)
+                should_seed_journal_prompts = prompt_count == 0
+
+        if should_seed_journal_prompts:
+            with suppress(Exception):
+                from assistant.features import journal
+
+                journal.seed_prompts()
     except Exception as e:
         if not isinstance(e, psycopg2.OperationalError):
             console.print(f"[bold red]Database error during init_db:[/bold red] {e}")

@@ -3,6 +3,8 @@
 import os
 import sys
 import datetime
+import threading
+import yaml
 from pathlib import Path
 
 # Add the project root (pa directory) to sys.path so 'assistant' package can be found
@@ -20,12 +22,21 @@ from assistant.utils.display import (
     print_error, print_db_status, print_command_list, 
     print_assistant, print_user
 )
+import assistant.utils.display as display_module
+from assistant.utils import voice
 import assistant.core.commands as commands
 import assistant.core.memory as memory
 import assistant.core.orchestrator as orchestrator
+import assistant.core.plugin_system as plugin_system
 import assistant.features.scheduler as scheduler
 from assistant.integrations.email import check_gmail_connection
+from assistant.integrations.slack import check_slack_connection
+from assistant.integrations.telegram import check_telegram_connection, send_notification as send_telegram_notification
 from assistant.features.knowledge import init_knowledge_base, get_kb_stats
+from assistant.features.habits import get_habit_stats, get_today_habits
+from assistant.features.journal import get_mood_today
+from assistant.features.briefing import run_weekly_review
+from assistant.features import task_store
 from assistant.core.handlers.email import (
     handle_email,
     handle_reply,
@@ -33,6 +44,23 @@ from assistant.core.handlers.email import (
     handle_unsubscribe,
     handle_send,
     handle_vip,
+)
+from assistant.core.handlers.tracking import (
+    handle_journal,
+    handle_habit,
+    handle_mood,
+    handle_goal,
+)
+from assistant.core.handlers.slack import handle_slack
+from assistant.core.handlers.telegram_handler import handle_telegram, handle_notify as handle_telegram_notify
+from assistant.core.handlers.workflows import handle_workflow
+from assistant.core.handlers.tasks import (
+    handle_tasks,
+    handle_task,
+    handle_timer,
+    handle_projects,
+    handle_kanban,
+    handle_meeting,
 )
 from assistant.core.handlers.knowledge import (
     handle_save,
@@ -44,14 +72,71 @@ from assistant.core.handlers.knowledge import (
     handle_export_kb,
 )
 
-def process_input(input_str: str, history: list):
+def _set_voice_enabled(enabled: bool) -> bool:
+    """Persist voice.enabled in config.yaml and refresh in-memory config cache."""
+    config_path = Path(project_root) / "config.yaml"
+    try:
+        with open(config_path, "r", encoding="utf-8") as f:
+            cfg = yaml.safe_load(f) or {}
+
+        voice_cfg = cfg.get("voice") or {}
+        voice_cfg["enabled"] = enabled
+        cfg["voice"] = voice_cfg
+
+        with open(config_path, "w", encoding="utf-8") as f:
+            yaml.safe_dump(cfg, f, sort_keys=False)
+
+        display_module._config = None
+        return True
+    except Exception:
+        return False
+
+
+def handle_voice(args: list, runtime_state: dict | None = None):
+    """Handle /voice command for toggle and test operations."""
+    cmd_args = args or []
+    if cmd_args and str(cmd_args[0]).strip().lower() == "test":
+        if not voice.VOICE_AVAILABLE and not voice.init_voice():
+            print_error("Voice input is unavailable")
+            return
+
+        audio = voice.record_audio(seconds=5)
+        if text := voice.transcribe(audio):
+            print_info(f"Voice test result: {text}")
+        else:
+            print_error("No transcription captured")
+        return
+
+    current_enabled = bool((runtime_state or {}).get("voice_enabled", False))
+    new_enabled = not current_enabled
+
+    if new_enabled and not voice.VOICE_AVAILABLE and not voice.init_voice():
+        print_error("Voice input could not be enabled")
+        return
+
+    if not _set_voice_enabled(new_enabled):
+        print_error("Could not update config.yaml")
+        return
+
+    if runtime_state is not None:
+        runtime_state["voice_enabled"] = new_enabled
+        if new_enabled and runtime_state.get("voice_listener") is None:
+            runtime_state["voice_listener"] = voice.listen_for_trigger(runtime_state.get("voice_callback"))
+        elif not new_enabled:
+            voice.stop_trigger_listener()
+            runtime_state["voice_listener"] = None
+
+    print_success(f"Voice input {'enabled' if new_enabled else 'disabled'}")
+
+
+def process_input(input_str: str, history: list, runtime_state: dict | None = None):
     """Process a single line of input, handling macros, commands, and messages."""
     parsed = commands.parse(input_str)
     ptype = parsed.get("type")
     
     if ptype == "macro":
         for step in parsed.get("args", []):
-            process_input(step, history)
+            process_input(step, history, runtime_state)
             
     elif ptype == "command":
         cmd = parsed.get("name")
@@ -136,26 +221,28 @@ def process_input(input_str: str, history: list):
             commands.handle_conflicts(args)
 
         elif cmd == "/tasks":
-            commands.handle_tasks(args)
+            handle_tasks(args)
 
         elif cmd == "/task":
-            if args and args[0].lower() == "add":
-                commands.handle_add_task(args)
-            elif args and args[0].lower() == "done":
-                commands.handle_complete_task(args)
-            elif args and args[0].lower() == "find":
-                commands.handle_task_search(args)
-            else:
-                print_error("Usage: /task add <title> | /task done <id> | /task find <query>")
+            handle_task(args)
+
+        elif cmd == "/timer":
+            handle_timer(args)
 
         elif cmd == "/projects":
-            commands.handle_projects(args)
+            handle_projects(args)
+
+        elif cmd == "/kanban":
+            handle_kanban(args)
 
         elif cmd == "/overdue":
             commands.handle_overdue(args)
 
         elif cmd == "/meeting":
-            commands.handle_meeting(args)
+            if args and str(args[0]).strip().lower() == "history":
+                handle_meeting(["history"])
+            else:
+                handle_meeting(args)
 
         elif cmd == "/brief":
             commands.handle_brief(args)
@@ -201,11 +288,45 @@ def process_input(input_str: str, history: list):
 
         elif cmd == "/kb":
             handle_export_kb(args)
+
+        elif cmd == "/journal":
+            handle_journal(args)
+
+        elif cmd == "/habit":
+            handle_habit(args)
+
+        elif cmd == "/mood":
+            handle_mood(args)
+
+        elif cmd == "/goal":
+            handle_goal(args)
+
+        elif cmd == "/slack":
+            handle_slack(args)
+
+        elif cmd == "/telegram":
+            handle_telegram(args)
+
+        elif cmd == "/notify":
+            handle_telegram_notify(args)
+
+        elif cmd == "/workflow":
+            handle_workflow(args)
+
+        elif cmd == "/weekly":
+            run_weekly_review()
+
+        elif cmd == "/voice":
+            handle_voice(args, runtime_state)
+            return
                 
         else:
-            print_info("Coming in a future phase")
+            if not plugin_system.dispatch_to_plugin(cmd, args):
+                print_info("Coming in a future phase")
             
     elif ptype == "message":
+        plugin_system.broadcast_message(input_str)
+
         # Save user message text to DB string
         memory.save_message("user", input_str)
         
@@ -226,6 +347,7 @@ def main():
     # 1. Load config
     config = get_config()
     user_name = config.get("user_name", "User")
+    voice_cfg = config.get("voice", {}) or {}
     
     # Validate groq_api_key
     groq_key = config.get("groq_api_key", "")
@@ -251,23 +373,29 @@ def main():
     # 3. Print DB connection status
     print_db_status(db_connected)
 
-    # Start reminder scheduler in background; failures are non-fatal.
-    scheduler.init_scheduler()
-    
-    # 3.5 Check Calendar Connection
+    # 4. Check Calendar Connection
     import assistant.integrations.calendar as cal_integration
     cal_connected = cal_integration.check_calendar_connection()
     if cal_connected:
         console.print("[bold green]Google Calendar connected[/bold green]")
     else:
         console.print("[bold yellow]Google Calendar not connected (requires /calendar or setup)[/bold yellow]")
+
+    # 5. Start reminder scheduler in background; failures are non-fatal.
+    scheduler.init_scheduler()
     
-    # 3.6 Check Task Backend Status
-    from assistant.features import task_manager
-    backend_status = task_manager.get_backend_status()
-    console.print(f"[bold cyan]Tasks: {backend_status}[/bold cyan]")
+    # 6. Initialize markdown task store and show backend status.
+    task_store.init_task_store()
+    console.print("[bold cyan]Tasks: Markdown (data/tasks/tasks.md)[/bold cyan]")
+
+    active_timer = task_store.get_active_timer()
+    if isinstance(active_timer, dict):
+        timer_title = str(active_timer.get("task_title") or "Untitled Task")
+        console.print(
+            f"[bold yellow]Timer still running from last session: {timer_title} - type /timer stop[/bold yellow]"
+        )
     
-    # 3.7 Check Gmail Connection (non-fatal)
+    # 7. Check Gmail Connection (non-fatal)
     try:
         gmail_connected = check_gmail_connection()
         if gmail_connected:
@@ -277,7 +405,7 @@ def main():
     except Exception:
         console.print("[bold yellow]Gmail not connected[/bold yellow]")
 
-    # 3.8 Initialize local knowledge base (non-fatal)
+    # 8. Initialize local knowledge base (non-fatal)
     try:
         kb_ready = init_knowledge_base()
         if kb_ready:
@@ -291,6 +419,89 @@ def main():
             console.print("[bold yellow]Knowledge base: unavailable (install sentence-transformers)[/bold yellow]")
     except Exception:
         console.print("[bold yellow]Knowledge base: unavailable (install sentence-transformers)[/bold yellow]")
+
+    # 9. Check Slack connection (non-fatal)
+    try:
+        slack_connected = check_slack_connection()
+        if slack_connected:
+            console.print("[bold green]Slack connected[/bold green]")
+        else:
+            console.print("[bold yellow]Slack not connected[/bold yellow]")
+    except Exception:
+        console.print("[bold yellow]Slack not connected[/bold yellow]")
+
+    telegram_cfg = config.get("telegram", {}) or {}
+    telegram_enabled = bool(telegram_cfg.get("enabled", False))
+    telegram_notify_on_startup = bool(telegram_cfg.get("notify_on_startup", False))
+    telegram_connected = False
+    if telegram_enabled:
+        try:
+            telegram_connected = check_telegram_connection()
+            if telegram_connected:
+                console.print("[bold green]Telegram connected[/bold green]")
+                if telegram_notify_on_startup:
+                    send_telegram_notification(
+                        "Personal Assistant started",
+                        f"User: {user_name}\nTime: {datetime.datetime.now().strftime('%Y-%m-%d %H:%M:%S')}",
+                        urgency="success",
+                    )
+            else:
+                console.print("[bold yellow]Telegram not connected[/bold yellow]")
+        except Exception:
+            console.print("[bold yellow]Telegram not connected[/bold yellow]")
+    else:
+        console.print("[bold cyan]Telegram disabled[/bold cyan]")
+
+    startup_voice_enabled = bool(voice_cfg.get("enabled", False))
+    voice_ready = False
+
+    # 10. Initialize voice if enabled (non-fatal)
+    if startup_voice_enabled:
+        if voice.init_voice() and voice.VOICE_AVAILABLE:
+            voice_ready = True
+            console.print("[bold green]Voice connected[/bold green]")
+        else:
+            console.print("[bold yellow]Voice unavailable[/bold yellow]")
+    else:
+        console.print("[bold cyan]Voice disabled[/bold cyan]")
+
+    # 11. Load plugins from assistant/plugins at startup.
+    loaded_plugins = plugin_system.load_all_plugins()
+    if loaded_plugins:
+        names = ", ".join(sorted(loaded_plugins.keys()))
+        console.print(f"[bold green]Plugins loaded ({len(loaded_plugins)}):[/bold green] {names}")
+    else:
+        console.print("[bold cyan]Plugins loaded: 0[/bold cyan]")
+
+    # Quick tracking status (non-fatal and silent on failures)
+    try:
+        done_today = 0
+        total_habits = 0
+        mood_label = "not logged"
+
+        try:
+            today_habits = get_today_habits() or []
+            total_habits = len(today_habits)
+            done_today = len([h for h in today_habits if h.get("logged_today")])
+
+            if total_habits == 0:
+                stats = get_habit_stats() or {}
+                done_today = int(stats.get("completed_today") or 0)
+                pending = int(stats.get("pending_today") or 0)
+                total_habits = done_today + pending
+        except Exception:
+            pass
+
+        try:
+            mood = get_mood_today()
+            if mood and mood.get("mood"):
+                mood_label = str(mood.get("mood"))
+        except Exception:
+            pass
+
+        console.print(f"[bold cyan]Habits: {done_today}/{total_habits} done today  |  Mood: {mood_label}[/bold cyan]")
+    except Exception:
+        pass
         
     # Recreate commands.yaml if missing
     if not commands.COMMANDS_FILE.exists():
@@ -300,7 +511,7 @@ def main():
         commands.load_commands()
 
     
-    # 4. Print welcome banner
+    # 12. Print welcome banner
     now = datetime.datetime.now().strftime("%Y-%m-%d %H:%M:%S")
     banner_text = (
         f"PA — Personal Assistant\n"
@@ -310,10 +521,30 @@ def main():
     )
     console.print(Panel(banner_text, expand=False, title="Welcome", border_style="cyan"))
     
-    # 5. Load last 20 messages
+    # 13. Load last 20 messages
     history = memory.get_history(20)
+    history_lock = threading.Lock()
+
+    runtime_state = {
+        "voice_enabled": startup_voice_enabled and voice_ready,
+        "voice_listener": None,
+        "voice_callback": None,
+    }
+
+    def _voice_callback(transcribed_text: str):
+        if not transcribed_text or not runtime_state.get("voice_enabled"):
+            return
+
+        with history_lock:
+            console.print(f"[bold cyan]Voice:[/bold cyan] {transcribed_text}")
+            process_input(transcribed_text, history, runtime_state)
+
+    runtime_state["voice_callback"] = _voice_callback
+
+    if runtime_state["voice_enabled"]:
+        runtime_state["voice_listener"] = voice.listen_for_trigger(_voice_callback)
     
-    # Main input loop
+    # 14. Main input loop
     style = Style.from_dict({
         'prompt': 'ansicyan bold',
     })
@@ -326,7 +557,8 @@ def main():
             if not user_input.strip():
                 continue
                 
-            process_input(user_input, history)
+            with history_lock:
+                process_input(user_input, history, runtime_state)
             
         except KeyboardInterrupt:
             console.print("\n[bold yellow]Goodbye![/bold yellow]")

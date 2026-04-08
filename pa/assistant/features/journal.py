@@ -2,6 +2,7 @@
 
 from datetime import date, datetime, timedelta
 from collections import Counter
+from contextlib import suppress
 
 from rich.console import Console
 
@@ -494,6 +495,50 @@ def get_daily_prompt():
     except Exception as e:
         console.print(f"[bold red]Journal get_daily_prompt failed:[/bold red] {e}")
         return ""
+
+
+def seed_prompts():
+    """Public wrapper to seed default journal prompts when empty."""
+    _seed_default_prompts_if_empty()
+
+
+def get_mood_today():
+    """Return today's mood snapshot from mood_logs, fallback to journal entry mood."""
+    with suppress(Exception):
+        conn = get_connection()
+        with conn:
+            with conn.cursor() as cur:
+                cur.execute(
+                    """
+                    SELECT mood, energy, note, logged_at
+                    FROM mood_logs
+                    WHERE logged_date = CURRENT_DATE
+                    ORDER BY logged_at DESC
+                    LIMIT 1
+                    """
+                )
+                row = cur.fetchone()
+                if row:
+                    return {
+                        "mood": row[0],
+                        "energy": row[1],
+                        "note": row[2],
+                        "logged_at": row[3],
+                    }
+
+    entry = get_entry(date.today())
+    if not entry:
+        return None
+
+    if not (mood := entry.get("mood")):
+        return None
+
+    return {
+        "mood": mood,
+        "energy": entry.get("energy"),
+        "note": str(entry.get("content") or "")[:200],
+        "logged_at": entry.get("updated_at") or entry.get("created_at"),
+    }
 
 
 def generate_reflection(entry: dict):

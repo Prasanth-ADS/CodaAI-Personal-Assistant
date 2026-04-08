@@ -1,54 +1,71 @@
-An intelligent CLI personal assistant with calendar integration, smart scheduling, reminders, and morning briefings built on Groq's LLM and Google Calendar API.
+# PA - Personal Assistant
 
-## Features
+## What is PA
+PA is a local-first, command-driven personal assistant for daily execution. It combines chat, calendar, tasks, email intelligence, research memory, journaling, habits/goals tracking, Slack notifications, voice input, automations, and plugins in one Python CLI app.
 
-### Phase 1
-- **Chat Interface**: Natural language conversations with context memory
-- **Message History**: Persistent conversation storage in PostgreSQL
-- **Preferences & Contacts**: Store user preferences and contact information
-- **Command Aliases & Macros**: Create shortcuts and automation sequences
-- **Session Export**: Export conversations to Markdown files
+## Full feature list (all 7 phases)
 
-### Phase 2 (Calendar & Scheduling)
-- **Google Calendar Integration**: Read/write calendar events with OAuth2 authentication
-- **Smart Scheduling**: Suggest meeting times, detect conflicts, add travel buffers
-- **Natural Reminders**: Set reminders in human-friendly language ("tomorrow at 3pm")
-- **Morning Briefing**: Daily calendar summary with agenda and availability
-- **Persistent Scheduler**: APScheduler with PostgreSQL job store for reliable reminders
+### Phase 1 - Core Assistant
+- REPL chat with persistent conversation history in PostgreSQL
+- Command system with aliases and macros
+- Session export to Markdown
+- Local memory/preferences support
 
-### Phase 3 (Task Management)
-- **Notion Integration**: Read/write tasks and projects to Notion database
-- **Local Fallback**: Markdown-based task storage when Notion unavailable
-- **Backend-Agnostic Router**: Seamless switching between Notion and local storage
-- **Task Operations**: Create, complete, search, and organize tasks by project
-- **Deadline Nudges**: Daily automatic reminders for overdue and due-today tasks
-- **Meeting Processor**: Extract action items from meeting notes via Groq
-- **End-of-Day Summary**: Track productivity and plan for tomorrow
-- **Project Management**: View tasks grouped by project with progress tracking
+### Phase 2 - Calendar and Scheduling
+- Google Calendar OAuth2 integration
+- Calendar views by date and range
+- Reminder scheduling with natural language time parsing
+- Smart free-slot suggestions and conflict detection
+- Morning brief and end-of-day summary foundation
 
-### Phase 4 (Email Intelligence)
-- **Gmail Integration**: Read/send Gmail with OAuth2 and separate token storage
-- **Email Digest**: Prioritized unread triage with urgency scoring
-- **Reply Drafts**: AI-generated formal, friendly, and brief response options
-- **Follow-up Detection**: Find sent emails likely needing follow-up
-- **VIP Monitoring**: Track important senders and surface alerts during working hours
+### Phase 3 - Task and Notes Workflow
+- Task management with Notion backend or local fallback
+- Project-based task views
+- Overdue and priority views
+- Meeting notes extraction into actions
 
-## Prerequisites
+### Phase 4 - Email Intelligence
+- Gmail OAuth2 integration
+- Inbox triage and urgency scoring
+- Draft reply generation
+- Follow-up detection
+- VIP sender management
 
-- Python 3.8+
-- PostgreSQL 12+
-- Google Calendar API credentials (for Phase 2)
+### Phase 5 - Knowledge and Research
+- Local vector knowledge base
+- Save/search notes and ask contextual questions
+- Web research and clipping
+- Knowledge stats and export
 
-## Gmail Setup (Phase 4)
+### Phase 6 - Tracking and Coaching
+- Daily journal entries and reflection
+- Mood tracking and trends
+- Habit tracking with streaks and history
+- Goal tracking with milestones/progress updates
+- Weekly review flow
 
-- Enable Gmail API in Google Cloud Console (same project as Calendar)
-- Add Gmail scopes to OAuth2 consent screen
-- First run: /email triggers browser auth
-- Separate token file: data/gmail_token.json
+### Phase 7 - Operations Layer
+- Slack integration and quick notifications
+- Workflow automation engine (trigger/action)
+- Voice input (local transcription)
+- Plugin architecture with auto-discovery
+- Scheduled automation checks and weekly reporting
 
-## Installation
+## Requirements
+- Python 3.10+
+- PostgreSQL 14+
+- 8GB RAM recommended for voice models
+- Google Cloud OAuth credentials (Calendar/Gmail)
+- Optional: Notion API token
+- Optional: Slack bot token
 
-### 1. Clone and Setup Python Environment
+## Installation (step by step)
+1. Clone repository.
+2. Create and activate virtual environment.
+3. Install Python dependencies.
+4. Create PostgreSQL database and user.
+5. Configure `pa/config.yaml`.
+6. Run the assistant.
 
 ```bash
 cd pa
@@ -56,543 +73,382 @@ python -m venv .venv
 
 # Windows
 .venv\Scripts\activate
+
 # macOS/Linux
 source .venv/bin/activate
 
 pip install -r requirements.txt
 ```
 
-### 2. Configure PostgreSQL
+Create database:
 
-```bash
-# Create database and user
-psql -U postgres
+```sql
 CREATE DATABASE pa_assistant;
 CREATE USER pa_user WITH PASSWORD 'your_password';
 GRANT ALL PRIVILEGES ON DATABASE pa_assistant TO pa_user;
 ```
 
-### 3. Configure config.yaml
-
-```yaml
-groq_api_key: "your_groq_api_key_here"
-model: "mixtral-8x7b-32768"
-user_name: "Your Name"
-timezone: "America/New_York"  # Use pytz timezone name
-
-database:
-  host: "localhost"
-  port: 5432
-  name: "pa_assistant"
-  user: "pa_user"
-  password: "your_password"
-
-calendar:
-  working_hours_start: "09:00"
-  working_hours_end: "18:00"
-  default_event_duration: 60      # minutes
-  travel_buffer_minutes: 30        # auto-add buffer to suggestions
-```
-
-### 4. Set Up Google Calendar (Phase 2)
-
-1. Go to [Google Cloud Console](https://console.cloud.google.com/)
-2. Create a new project
-3. Enable **Google Calendar API**
-4. Create OAuth 2.0 credentials (Desktop application)
-   - Download JSON credentials
-   - Save to `pa/assistant/integrations/credentials.json`
-5. First run of `/calendar` will trigger OAuth2 flow (opens browser for consent)
-6. Tokens auto-refresh; no manual re-auth needed
-
-## Running the Assistant
+Start app:
 
 ```bash
 cd pa
 python -m assistant
 ```
 
-Or:
-```bash
-python pa/assistant/__main__.py
+## Configuration (every config key explained)
+File: `pa/config.yaml`
+
+### Root keys
+- `groq_api_key`: API key for LLM calls. Keep `null` and provide via env for safety.
+- `model`: LLM model name.
+- `user_name`: Name shown in prompt.
+- `user_email`: Email destination for weekly report and automations.
+- `timezone`: IANA timezone (`America/New_York`).
+
+### `database`
+- `host`: Postgres host.
+- `port`: Postgres port.
+- `name`: Database name.
+- `user`: Database user.
+- `password`: Database password.
+
+### `calendar`
+- `working_hours.start`: Start of working day.
+- `working_hours.end`: End of working day.
+- `duration`: Default event duration in minutes.
+- `buffer`: Travel/context buffer in minutes.
+
+### `email`
+- `vip_check_interval`: VIP scan interval in minutes.
+- `digest_max`: Max emails in digest.
+- `urgency_threshold`: Urgency cutoff for escalations.
+
+### `notion`
+- `api_key`: Notion integration token.
+- `tasks_db_id`: Notion tasks database ID.
+- `projects_db_id`: Notion projects database ID.
+
+### `tasks`
+- `default_priority`: Default new-task priority (`high|medium|low`).
+- `nudge_time`: Daily task nudge time.
+- `backup_to_markdown`: Mirror tasks to Markdown backup.
+
+### `knowledge`
+- `embedding_model`: Sentence-transformer model for vectors.
+- `storage_path`: Local KB path.
+- `threshold`: Similarity threshold for retrieval.
+
+### `search`
+- `engine`: Search provider (`duckduckgo` or custom logic).
+- `brave_api_key`: Optional Brave Search key.
+- `max_results`: Result cap per search.
+
+### `slack`
+- `bot_token`: Slack bot OAuth token.
+- `default_channel`: Default Slack channel.
+- `notification_channel`: Channel for alerts/reminders.
+
+### `journal`
+- `daily_prompt`: Enable daily prompt seeding.
+- `reflection`: Enable AI reflection support.
+- `streak_reminder`: Reminder when journaling streak breaks.
+
+### `habits`
+- `reminder_time`: Daily habit reminder time.
+- `show_on_startup`: Print habit snapshot at startup.
+
+### `goals`
+- `check_in_frequency`: Goal check cadence.
+- `ai_planning`: Enable AI-assisted planning hints.
+
+### `voice`
+- `enabled`: Enable voice system.
+- `model`: Whisper model (`base`, `small`, etc.).
+- `language`: Language code.
+- `record_seconds`: Recording duration for voice captures.
+
+### `workflows`
+- `check_interval_minutes`: Workflow trigger polling interval.
+
+## Google Setup (Calendar + Gmail OAuth2)
+1. Open Google Cloud Console.
+2. Create/select project.
+3. Enable APIs:
+- Google Calendar API
+- Gmail API
+4. Configure OAuth consent screen.
+5. Create OAuth Client ID (Desktop app).
+6. Save credentials JSON to:
+- `pa/assistant/integrations/credentials.json`
+7. Run assistant and trigger:
+- `/calendar` for Calendar auth
+- `/email` for Gmail auth
+8. OAuth tokens are stored locally and refreshed automatically.
+
+## Notion Setup
+1. Create integration at Notion Developers.
+2. Copy integration token to `notion.api_key`.
+3. Create two databases: Tasks and Projects.
+4. Share both databases with integration.
+5. Add IDs to:
+- `notion.tasks_db_id`
+- `notion.projects_db_id`
+
+## Slack Setup
+1. Create app in Slack API dashboard.
+2. Add bot scopes:
+- `chat:write`
+- `channels:read`
+- `channels:history`
+- `search:read`
+3. Install app to workspace.
+4. Copy bot token into `slack.bot_token`.
+5. Invite bot to channels:
+- `/invite @your-bot`
+
+## Voice Setup
+1. Ensure machine has enough RAM (8GB recommended).
+2. Install audio dependencies from `requirements.txt`.
+3. Enable in config:
+- `voice.enabled: true`
+4. Start assistant and run:
+- `/voice test`
+5. Toggle runtime voice mode:
+- `/voice`
+
+## All commands (complete reference — every command with example)
+
+### Core
+- `/help` - Show command list
+  - Example: `/help`
+- `/clear` - Clear history state
+  - Example: `/clear`
+- `/history` - Show latest conversation entries
+  - Example: `/history`
+- `/memory` - Show stored memory/preferences
+  - Example: `/memory`
+- `/export` - Export chat history to Markdown
+  - Example: `/export`
+- `/alias` - Create alias
+  - Example: `/alias /gm = /brief`
+- `/macro` - Execute named macro
+  - Example: `/macro morning_routine`
+
+### Calendar and reminders
+- `/calendar` - Calendar view/status
+  - Example: `/calendar today`
+- `/remind` - Create reminder
+  - Example: `/remind "Call Alex" "tomorrow 3pm"`
+- `/reminders` - List reminders
+  - Example: `/reminders`
+- `/schedule` - Schedule event
+  - Example: `/schedule "1:1 with Sam" tomorrow 2pm`
+- `/freeslots` - Suggest available slots
+  - Example: `/freeslots next 3`
+- `/conflicts` - Show overlaps
+  - Example: `/conflicts 2026-04-02`
+- `/brief` - Daily briefing
+  - Example: `/brief`
+- `/eod` - End-of-day summary
+  - Example: `/eod`
+
+### Tasks and projects
+- `/tasks` - Task list summary
+  - Example: `/tasks all`
+- `/task add` - Add task
+  - Example: `/task add "Ship report" due:tomorrow priority:high project:Ops`
+- `/task done` - Complete task
+  - Example: `/task done 12`
+- `/task find` - Search tasks
+  - Example: `/task find payroll`
+- `/projects` - Project overview
+  - Example: `/projects`
+- `/overdue` - Overdue tasks grouped by age
+  - Example: `/overdue`
+- `/meeting` - Meeting action extraction
+  - Example: `/meeting`
+
+### Email
+- `/email` - Inbox triage and operations
+  - Example: `/email unread`
+- `/reply` - Draft/send reply flow
+  - Example: `/reply 18c2a1f0`
+- `/followups` - Detect follow-up candidates
+  - Example: `/followups`
+- `/unsubscribe` - Suggest unsubscribe candidates
+  - Example: `/unsubscribe`
+- `/send` - Compose/send new message
+  - Example: `/send jane@company.com "Status Update"`
+- `/vip` - VIP sender management
+  - Example: `/vip add ceo@company.com "CEO"`
+
+### Knowledge and research
+- `/save` - Save note to KB
+  - Example: `/save "Client prefers async updates" #client #ops`
+- `/ask` - Ask with KB context
+  - Example: `/ask What did I decide about launch scope?`
+- `/search` - Web/local search
+  - Example: `/search SOC2 control mapping`
+- `/notes` - Note browsing/search
+  - Example: `/notes search launch`
+- `/research` - Multi-result research summary
+  - Example: `/research AI meeting assistants privacy model`
+- `/clip` - Clip URL into KB
+  - Example: `/clip https://example.com/article`
+- `/kb` - KB tools
+  - Example: `/kb stats`
+
+### Tracking and goals
+- `/journal` - Journal commands
+  - Example: `/journal today`
+- `/habit` - Habit tracking commands
+  - Example: `/habit done reading`
+- `/mood` - Mood logging/trends
+  - Example: `/mood good energy:high note:focused`
+- `/goal` - Goal/milestone management
+  - Example: `/goal add "Publish v1" by:2026-05-15 category:product`
+- `/weekly` - Weekly review
+  - Example: `/weekly`
+
+### Slack and workflows
+- `/slack` - Slack integrations (send/read/channels/mentions/search)
+  - Example: `/slack channels`
+- `/notify` - Quick Slack notification
+  - Example: `/notify Team sync moved to 4 PM`
+- `/workflow` - Automation workflows
+  - Example: `/workflow add`
+
+### Voice
+- `/voice` - Toggle voice input
+  - Example: `/voice`
+- `/voice test` - Record and transcribe test clip
+  - Example: `/voice test`
+
+### Plugin commands
+- Plugin commands are auto-discovered from `assistant/plugins/*.py`.
+- Example default plugin command:
+  - `/github prs`
+  - `/github issues`
+  - `/github repos`
+
+## Plugin development guide
+Plugins live in `pa/assistant/plugins/`.
+
+### Required plugin structure
+
+```python
+PLUGIN_NAME = "example"
+PLUGIN_VERSION = "1.0"
+PLUGIN_DESCRIPTION = "Example plugin"
+PLUGIN_COMMANDS = {
+    "/example": "Does something useful"
+}
+
+def setup(config: dict) -> bool:
+    return True
+
+def handle_command(command: str, args: list) -> None:
+    pass
+
+def on_message(message: str) -> None:
+    # Optional hook
+    pass
 ```
 
-On startup, you'll see:
-- ✅ Database connection status
-- ✅ Google Calendar connection status (if configured)
-- ✅ Scheduler status
-
-## Command Reference
-
-### Phase 1 Commands
-
-| Command | Usage | Description |
-|---------|-------|-------------|
-| `/help` | `/help` | Show all available commands |
-| `/history` | `/history` | Display last 20 messages |
-| `/memory` | `/memory` | View stored preferences |
-| `/export` | `/export` | Export session as Markdown |
-| `/clear` | `/clear` | Clear conversation history |
-| `/alias` | `/alias /x = /brief` | Create command shortcut |
-
-### Phase 2 Calendar Commands
-
-#### View Calendar
-
-```bash
-/calendar today          # Show today's events with summary
-/calendar               # Get current day's events
-/calendar 2024-01-15    # Events on specific date (YYYY-MM-DD)
-/calendar next 7        # Events in next N days
-```
-
-**Output:**
-- Event titles with times
-- Free slots during working hours
-- Upcoming events table
-- Conflicts/overlaps detected
-
-#### Create Event
-
-```bash
-/remind "Team Meeting" "2024-01-15 at 2pm"
-/remind "Coffee break" "tomorrow at 3:30pm"
-/remind "Project deadline" "next Friday"
-```
-
-Uses natural language parsing:
-- "tomorrow at 3pm" → 2024-01-15 15:00
-- "next Monday" → next Monday 09:00
-- "in 2 hours" → now + 2 hours
-- Respects timezone from config.yaml
-
-#### Smart Scheduling
-
-```bash
-/freeslots Thursday        # Find free slots on Thursday
-/freeslots next 3          # Best times in next 3 days
-/conflicts 2024-01-15      # Show conflicts on date
-```
-
-**Smart Features:**
-- Working hours aware (from config)
-- Travel buffer auto-added (30 min default)
-- Shows busiest vs. free periods
-- Suggests optimal meeting time
-
-#### Reminder Management
-
-```bash
-/reminders                 # List all active reminders
-/schedule "Daily standup"  # Schedule repeating reminder (future)
-```
-
-**Reminders:**
-- Persistent across app restarts (Postgres + APScheduler)
-- Bell notification with message
-- Auto-fire at specified time
-- View all pending reminders
-
-### Phase 2 Briefing Commands
-
-#### Morning Briefing
-
-```bash
-/brief                     # Get morning calendar summary
-```
-
-**Displays:**
-- 📅 Today's events (time, duration, location)
-- ⏭️ Next 3 upcoming events
-- ⚠️ Conflicts/overlaps (if any)
-- 📊 Weekly overview (7-day table with busiest hours)
-
-### Phase 3 Task Management Commands
-
-#### Task Operations
-
-```bash
-/tasks                     # Show overdue + due today tasks
-/tasks all                 # List all incomplete tasks
-/tasks project Marketing   # Tasks for specific project
-
-/task add "Review PR" due:tomorrow priority:high project:Dev
-/task add "Client call" due:"2024-01-20 2pm" priority:medium
-/task done "Review PR"     # Mark task as complete
-/task find "database"      # Search tasks by title/notes
-```
-
-**Task Properties:**
-- `due:<datetime>` – When it's due (uses natural language parser)
-- `priority:<level>` – high | medium | low (default: medium)  
-- `project:<name>` – Project/context grouping
-- `tags:<comma,separated>` – Custom tags
-- `notes:<details>` – Additional information
-
-#### Project Management
-
-```bash
-/projects                  # Show all projects with stats
-/projects Marketing        # View tasks in project
-```
-
-**Displays:**
-- Project name, total tasks, completed, overdue, next due date
-- Task count per project
-- Due dates and status at-a-glance
-
-#### Task Views
-
-```bash
-/overdue                   # Tasks past due (grouped by age)
-/eod                       # End-of-day summary
-```
-
-**Overdue Display:**
-- Red: Today overdue
-- Yellow: Overdue this week
-- Other: Older (grouped by days)
-
-**EOD Summary Includes:**
-- ✓ Tasks completed today
-- ○ Open tasks due today still pending
-- 🔝 Top 3 priority tasks for tomorrow
-- 💡 Motivational message from Groq
-
-#### Meeting Notes & Action Items
-
-```bash
-/meeting                   # Enter meeting processor
-```
-
-**Workflow:**
-1. Paste meeting notes (Press Enter twice to finish)
-2. Groq extracts action items to JSON
-3. Auto-filters items assigned to "Me"
-4. Creates tasks with due dates
-5. Confirm before saving
-
-**Extracted per item:**
-- Title (clear and actionable)
-- Assignee (or "Me" if unclear)
-- Due date (parsed if mentioned, else null)
-- Priority (high if urgent language, medium default, low if vague)
-- Project/context (if identifiable)
-
-## Phase 4 Commands
-
-- /email
-  Example: /email
-- /email unread
-  Example: /email unread
-- /email read <id>
-  Example: /email read 18c2a1f0
-- /email thread <id>
-  Example: /email thread 18c2a1f0
-- /reply <id>
-  Example: /reply 18c2a1f0
-- /followups
-  Example: /followups
-- /unsubscribe
-  Example: /unsubscribe
-- /send <to> <subject>
-  Example: /send jane@company.com "Status update"
-- /vip
-  Example: /vip
-- /vip add <email> <name>
-  Example: /vip add ceo@company.com "CEO"
-- /vip remove <email>
-  Example: /vip remove ceo@company.com
-
-## Privacy Note
-
-All email processing happens locally via the Gmail API.
-No email content is stored permanently - only urgency scores and follow-up flags are kept in PostgreSQL.
-
-## Knowledge Base Setup (Phase 5)
-
-- No external accounts needed - runs fully locally
-- First run downloads embedding model (~80MB, one time)
-- Storage location: data/knowledge/
-
-## Phase 5 Commands
-
-- /save <note> [#tags]
-  Example: /save "Follow up with legal on contract" #work #contract
-- /ask <question>
-  Example: /ask What did I decide about the Q2 launch date?
-- /search <query>
-  Example: /search latest SOC 2 compliance updates
-- /notes
-  Example: /notes
-- /notes search <query>
-  Example: /notes search launch checklist
-- /notes tags
-  Example: /notes tags
-- /research <topic>
-  Example: /research local-first vector databases for personal assistants
-- /clip <url>
-  Example: /clip https://example.com/article
-- /kb stats
-  Example: /kb stats
-- /kb export
-  Example: /kb export
-
-## How /ask works
-
-- The assistant checks the local knowledge base first using semantic search.
-- If a high-similarity note is found, it answers directly from your saved knowledge.
-- If local context is insufficient, it falls back to web research and summarizes results.
-- Web-researched answers are saved back into the knowledge base for future reuse.
-- During normal chat, relevant knowledge notes are auto-injected into the system prompt when similarity is high, making replies context-aware by default.
-
-### Notion Setup (Phase 3)
-
-#### Creating the Notion Integration
-
-1. Go to [Notion Developers](https://www.notion.so/my-integrations)
-2. Click "New Integration"
-3. Name it "Personal Assistant"
-4. Set "Associated workspace" to your workspace
-5. Copy the "Internal Integration Token" → add to `config.yaml` as `notion.api_key`
-
-#### Creating Task Database
-
-**In Notion:**
-1. Create a new database page
-2. Name it "Tasks" (or any name)
-3. Add these properties:
-   - **Title** (text) – Task name
-   - **Status** (select) – todo | in_progress | done
-   - **Priority** (select) – high | medium | low
-   - **Due Date** (date) – When it's due
-   - **Project** (relation) → Projects database
-   - **Notes** (text) – Additional context
-   - **Completed At** (date) – When marked done
-   - **Tags** (multi-select) – Custom labels
-
-**Copy database ID:**
-- Open database, click the three dots menu
-- Copy database ID from URL (between `/` and `?`)
-- Add to `config.yaml` as `notion.tasks_database_id`
-
-#### Creating Project Database
-
-**In Notion:**
-1. Create a new database page named "Projects"
-2. Add these properties:
-   - **Title** (text) – Project name
-   - **Status** (select) – active | on_hold | completed
-   - **Due Date** (date) – Project deadline
-
-**Copy database ID** → add to `config.yaml` as `notion.projects_database_id`
-
-#### Sharing Databases
-
-1. In Notion, open Tasks database
-2. Click "Share" button
-3. Search for your integration name ("Personal Assistant")
-4. Select it and click "Invite"
-5. Repeat for Projects database
-
-#### Notion Properties Reference
-
-| Property | Type | Values | Required |
-|----------|------|--------|----------|
-| Title | text | Any string | ✓ |
-| Status | select | todo, in_progress, done | ✓ |
-| Priority | select | high, medium, low | ✓ |
-| Due Date | date | YYYY-MM-DD | ✗ |
-| Project | relation | Link to Projects DB | ✗ |
-| Notes | text | Any string | ✗ |
-| Completed At | date | YYYY-MM-DD | ✗ (auto) |
-| Tags | multi_select | Any values | ✗ |
-
-#### Fallback & Local Storage
-
-If Notion is unavailable, tasks automatically persist to `data/tasks.md`:
-- Markdown checkbox format for offline access
-- Auto-backup for redundancy
-- Syncs back when Notion comes online
-
-**config.yaml:**
-```yaml
-tasks:
-  default_priority: "medium"
-  nudge_time: "08:00"
-  upcoming_warning_days: 2
-  backup_to_markdown: true   # Enable auto-backup
-```
-
-#### Deadline Nudges
-
-- **Daily at 08:00**: Automatic reminders for overdue + due-today tasks
-- **Color-coded panels**: Red (overdue), Yellow (due today), Blue (upcoming)
-- **Prevents duplicates**: Tracks nudge history to avoid repeat alerts on restart
-- **Configurable**: Edit `nudge_time` in config.yaml
-
-## Natural Language Examples
-
-### Date Parsing
-
-```
-parse_datetime("tomorrow at 3pm")         → Tomorrow 15:00
-parse_datetime("next Monday")              → Next Monday 09:00
-parse_datetime("in 2 hours")               → Now + 2 hours
-parse_datetime("2024-01-15 14:30")         → Jan 15, 2024 14:30
-parse_datetime("Friday afternoon")         → Next Friday 13:00
-parse_datetime("end of week")              → Friday 17:00
-```
-
-### Duration Parsing
-
-```
-parse_duration("1 hour")                   → 60 minutes
-parse_duration("30 minutes")               → 30 minutes
-parse_duration("2.5 hours")                → 150 minutes
-parse_duration("45m")                      → 45 minutes
-```
-
-## Architecture
-
-```
+### Loader behavior
+- Auto-discovers `.py` files in plugins directory
+- Skips `__init__.py` and files starting with `_`
+- Calls `setup(config)` if present
+- Skips plugin if setup returns `False`
+- Registers plugin commands into `/help`
+- Dispatches unknown command routing to plugin owner
+- Broadcasts every non-command message to plugin hooks
+
+## Troubleshooting (common errors per integration)
+
+### PostgreSQL
+- Error: database connection failed
+  - Verify `database.*` keys in config
+  - Confirm user/password and DB exists
+  - Confirm PostgreSQL service is running
+
+### Groq
+- Error: missing API key
+  - Set `groq_api_key` in config or environment
+  - Validate model name in `model`
+
+### Google Calendar/Gmail
+- Error: OAuth flow not starting
+  - Ensure credentials JSON path is correct
+  - Check APIs are enabled in Google Cloud
+  - Delete stale token files and re-auth
+
+### Notion
+- Error: no tasks returned
+  - Ensure integration has access to both databases
+  - Verify database IDs in config
+
+### Slack
+- Error: Slack not connected
+  - Verify bot token starts with `xoxb-`
+  - Ensure scopes are granted and app is installed
+  - Invite bot to target channels
+
+### Knowledge base
+- Error: model load failure
+  - Install `sentence-transformers`
+  - Ensure write access to `knowledge.storage_path`
+
+### Voice
+- Error: transcription unavailable
+  - Install voice deps from `requirements.txt`
+  - Check microphone permissions/device availability
+  - Use lighter model if memory is constrained
+
+### Plugins
+- Error: plugin not loaded
+  - Confirm required `PLUGIN_NAME` and `handle_command`
+  - Check plugin import errors in startup logs
+  - Ensure `setup(config)` returns `True`
+
+## Architecture overview (module map in plain text)
+
+```text
 pa/
-├── assistant/
-│   ├── core/
-│   │   ├── main.py              # Entry point, REPL, command dispatch
-│   │   ├── commands.py          # Command parsing, handlers, routing
-│   │   ├── orchestrator.py      # Groq LLM integration
-│   │   ├── memory.py            # PostgreSQL persistence layer
-│   │   └── __init__.py
-│   ├── integrations/
-│   │   ├── calendar.py          # Google Calendar API wrapper + smart scheduling
-│   │   ├── notion.py            # Notion API integration for tasks/projects
-│   │   └── __init__.py
-│   ├── features/
-│   │   ├── scheduler.py         # APScheduler + PostgreSQL job store + deadline nudges
-│   │   ├── briefing.py          # Morning briefing + EOD summary renderables
-│   │   ├── task_manager.py      # Backend-agnostic task router
-│   │   ├── task_store.py        # Local markdown task persistence (fallback)
-│   │   ├── meeting_notes.py     # Groq-based meeting action item extraction
-│   │   └── __init__.py
-│   ├── utils/
-│   │   ├── display.py           # Rich formatting + config loading
-│   │   ├── timeparser.py        # Natural language date/time parsing
-│   │   └── __init__.py
-│   ├── __main__.py              # Module entry point
-│   └── __pycache__/
-├── data/
-│   ├── exports/                 # Session exports (.md)
-│   └── tasks.md                 # Local task backup (if Notion unavailable)
-├── config.yaml                  # User configuration
-├── commands.yaml                # Aliases & macros (auto-generated)
-├── requirements.txt             # Python dependencies
-└── README.md
+  assistant/
+    __main__.py
+    core/
+      main.py                # startup sequence + REPL + command routing
+      commands.py            # parse, aliases/macros, built-in command catalog
+      orchestrator.py        # LLM conversation orchestration
+      memory.py              # PostgreSQL schema and persistence
+      plugin_system.py       # plugin discovery/loading/dispatch/broadcast
+      handlers/
+        calendar.py          # calendar command handlers
+        tasks.py             # task command handlers
+        email.py             # email command handlers
+        knowledge.py         # knowledge command handlers
+        tracking.py          # journal/habit/mood/goal handlers
+        slack.py             # slack/notify handlers + notifier helpers
+        workflows.py         # workflow command handlers
+    features/
+      briefing.py            # daily/weekly brief logic
+      scheduler.py           # background jobs and automation schedules
+      task_manager.py        # task backend router
+      journal.py             # journal + mood features
+      habits.py              # habits and streaks
+      goals.py               # goal tracking
+      workflows.py           # trigger/action automation engine
+      knowledge.py           # vector KB + research
+    integrations/
+      calendar.py            # Google Calendar API
+      email.py               # Gmail API
+      notion.py              # Notion API
+      slack.py               # Slack API
+    utils/
+      display.py             # config loading + rich output helpers
+      timeparser.py          # natural language date/time parsing
+      voice.py               # whisper audio capture/transcription
+    plugins/
+      github_plugin.py       # example plugin
 ```
-
-## Database Schema
-
-### conversations
-- `id` SERIAL PRIMARY KEY
-- `role` VARCHAR(20) – "user" or "assistant"
-- `content` TEXT – message body
-- `timestamp` TIMESTAMPTZ – auto-generated
-
-### preferences
-- `key` VARCHAR(100) PRIMARY KEY
-- `value` TEXT
-- `updated_at` TIMESTAMPTZ
-
-### contacts
-- `id` SERIAL PRIMARY KEY
-- `name` VARCHAR(200) UNIQUE
-- `context` JSONB – flexible metadata
-- `updated_at` TIMESTAMPTZ
-
-### reminders
-- `id` SERIAL PRIMARY KEY
-- `message` TEXT NOT NULL
-- `remind_at` TIMESTAMPTZ NOT NULL
-- `created_at` TIMESTAMPTZ DEFAULT NOW()
-- `fired` BOOLEAN DEFAULT FALSE
-
-### nudge_log
-- `id` SERIAL PRIMARY KEY
-- `task_id` VARCHAR(100) – Task identifier
-- `nudge_type` VARCHAR(20) – "overdue" | "due_today" | "upcoming"
-- `fired_at` TIMESTAMPTZ DEFAULT NOW() – When nudge fired
-
-## Configuration Reference
-
-### timezone
-IANA timezone identifier from pytz. Affects:
-- Calendar event times
-- Natural language parsing ("tomorrow" uses this timezone)
-- scheduled reminder times
-
-**Common values:**
-- `America/New_York` – Eastern Time
-- `America/Chicago` – Central Time
-- `America/Denver` – Mountain Time
-- `America/Los_Angeles` – Pacific Time
-- `Europe/London` – GMT/BST
-- `Asia/Tokyo` – JST
-- See [pytz documentation](https://en.wikipedia.org/wiki/List_of_tz_database_time_zones)
-
-### calendar.working_hours_start / .working_hours_end
-24-hour format (HH:MM) to define working hours for `/freeslots` suggestions.
-
-### calendar.default_event_duration
-Duration in minutes for suggested meeting slots.
-
-### calendar.travel_buffer_minutes
-Auto-add buffer before/after suggested events to account for travel time.
-
-## Troubleshooting
-
-### "Google Calendar not connected" Warning
-- First `/calendar` command triggers OAuth2 flow
-- Browser window opens for consent
-- Token saved to `credentials.json`
-- If you changed Google account, delete `credentials.json` and re-run
-
-### Database Connection Failed
-- Ensure PostgreSQL is running: `psql -U postgres`
-- Check credentials in config.yaml
-- Verify database exists: `\l` in psql
-
-### Reminders Not Firing
-- APScheduler background job may have crashed
-- Check PostgreSQL apscheduler_* tables
-- Restart app to reload reminders
-
-### Natural Language Parsing Issues
-- Ensure config.yaml `timezone` is set (e.g., "America/New_York")
-- Use explicit dates for ambiguous inputs (e.g., "2024-01-15" instead of "next month")
-
-## Dependencies
-
-- **groq** – LLM API for chat
-- **google-api-python-client** – Google Calendar API
-- **APScheduler** – Background job scheduling
-- **SQLAlchemy** – ORM for APScheduler persistence
-- **psycopg2-binary** – PostgreSQL adapter
-- **dateparser** – Natural language date/time parsing
-- **pytz** – Timezone support
-- **rich** – Terminal formatting & output
-- **pyyaml** – Config file parsing
-- **prompt_toolkit** – Interactive CLI
-
-## Future Phases
-
-- **Phase 4**: Email integration (Gmail API)
-- **Phase 5**: Meeting preparation (fetch agenda from calendar + web search)
-- **Phase 6**: Team availability sync (cross-calendar view)
-
-## License
-
-MIT
-
-## Support
-
-For issues or feature requests, please open a GitHub issue.

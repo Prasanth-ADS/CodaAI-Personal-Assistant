@@ -16,6 +16,7 @@ from assistant.features import scheduler
 from assistant.features import briefing
 from assistant.features import task_manager
 from assistant.features import meeting_notes
+from assistant.core import plugin_system
 from assistant.core.handlers import calendar as calendar_handlers
 from assistant.core.handlers import tasks as task_handlers
 from assistant.core.handlers import email as email_handlers
@@ -30,8 +31,10 @@ BUILT_IN_COMMANDS = {
     "/history": "Show conversation history.",
     "/memory": "Manage system memory and context.",
     "/tasks": "Manage tasks and todos.",
-    "/task": "Task actions: add, done, find.",
+    "/task": "Task actions: add, done, edit, delete, move.",
     "/projects": "List projects or show tasks for one project.",
+    "/timer": "Track focused task time sessions.",
+    "/kanban": "Show kanban board, optionally by project.",
     "/overdue": "Show overdue tasks grouped by age.",
     "/meeting": "Process meeting notes and extract action items.",
     "/calendar": "View and manage calendar events.",
@@ -49,11 +52,22 @@ BUILT_IN_COMMANDS = {
     "/search": "Search the web or local files.",
     "/save": "Save current context or file.",
     "/ask": "Ask a specific question.",
+    "/notes": "List and search saved notes.",
+    "/research": "Run web research and summarize findings.",
+    "/clip": "Clip and summarize a webpage URL.",
+    "/kb": "Knowledge base tools: stats and export.",
+    "/journal": "Write and review journal entries.",
     "/habit": "Track habits.",
     "/mood": "Log mood.",
+    "/goal": "Track goals and milestones.",
+    "/slack": "Slack tools: send/read/channels/mentions/search.",
+    "/telegram": "Telegram connection, setup, and notification controls.",
+    "/notify": "Send a quick Telegram notification.",
+    "/workflow": "Create and manage automations.",
+    "/voice": "Toggle voice input or run a voice test.",
     "/focus": "Enter focus mode.",
     "/pomodoro": "Start a pomodoro timer.",
-    "/weekly": "Generate a weekly report.",
+    "/weekly": "Run the weekly review wizard.",
     "/brief": "Get a daily briefing.",
     "/eod": "End of day summary.",
     "/export": "Export data.",
@@ -116,6 +130,7 @@ def save_macro(name: str, steps: list):
 def get_all_commands() -> dict:
     """Return a merged dict of built-in commands and user aliases with descriptions."""
     all_cmds = dict(BUILT_IN_COMMANDS)
+    all_cmds.update(plugin_system.get_plugin_commands())
     for alias, target in _aliases.items():
         # Inherit description if possible, or mark as alias
         desc = all_cmds.get(target, f"Alias for {target}")

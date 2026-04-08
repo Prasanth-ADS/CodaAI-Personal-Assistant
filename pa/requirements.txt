@@ -11,7 +11,13 @@ dateparser
 pytz
 APScheduler
 SQLAlchemy
-notion-client
 chromadb
 sentence-transformers
 duckduckgo-search
+slack-sdk
+openai-whisper
+sounddevice
+scipy
+requests
+python-dateutil
+python-telegram-bot

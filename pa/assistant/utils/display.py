@@ -54,7 +54,10 @@ def print_success(text):
 
 def print_info(text):
     """Print info message in dim white."""
-    console.print(f"[dim white]{text}[/dim white]")
+    if isinstance(text, str):
+        console.print(f"[dim white]{text}[/dim white]")
+    else:
+        console.print(text)
 
 def print_command_list(commands: dict):
     """Print command list as a rich Table."""

@@ -38,3 +38,5 @@ Thumbs.db
 
 # Local exports and generated outputs
 pa/data/exports/
+pa/data/tasks/.timer.json
+

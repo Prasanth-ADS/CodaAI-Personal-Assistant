@@ -13,6 +13,7 @@ from google.auth.transport.requests import Request
 from google.oauth2.credentials import Credentials
 from google_auth_oauthlib.flow import InstalledAppFlow
 import google.auth.exceptions
+import googleapiclient
 from googleapiclient.errors import HttpError
 
 from rich.console import Console
@@ -75,6 +76,7 @@ def _print_gmail_setup_guide():
 
 def get_gmail_service():
     """Authenticate and return Gmail API service object.
+    
 
     Returns:
         Resource object for Gmail API, or None if setup incomplete.
@@ -126,6 +128,7 @@ def get_gmail_service():
         # Build and return Gmail service
         from googleapiclient.discovery import build
 
+        
         service = build("gmail", "v1", credentials=creds)
         return service
 

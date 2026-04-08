@@ -1,4 +1,4 @@
-"""Web search integration using DuckDuckGo with optional Brave Search upgrade."""
+"""Web search integration using DuckDuckGo."""
 
 from html.parser import HTMLParser
 from urllib.parse import urlparse
@@ -12,8 +12,6 @@ from assistant.core.orchestrator import client as groq_client, model as groq_mod
 from assistant.features import knowledge
 
 console = Console()
-
-BRAVE_SEARCH_URL = "https://api.search.brave.com/res/v1/web/search"
 
 
 class _HTMLTextExtractor(HTMLParser):
@@ -82,7 +80,7 @@ def _search_duckduckgo(query: str, max_results: int = 5) -> list:
     ddg_safe = "strict" if safe_search else "off"
 
     try:
-        max_results = max(1, int(max_results))
+        max_results = max(1, max_results)
         results = []
         with DDGS() as ddgs:
             for item in ddgs.text(query, max_results=max_results, safesearch=ddg_safe):
@@ -100,72 +98,12 @@ def _search_duckduckgo(query: str, max_results: int = 5) -> list:
         return []
 
 
-def _search_brave(query: str, max_results: int = 5) -> list:
-    """Search web with Brave Search API using POST request."""
-    cfg = _get_search_config()
-    brave_api_key = cfg.get("brave_api_key")
-    if not brave_api_key:
-        return []
-
-    try:
-        import requests
-    except Exception as e:
-        console.print(f"[bold yellow]requests unavailable for Brave search:[/bold yellow] {e}")
-        return []
-
-    safe_search = bool(cfg.get("safe_search", True))
-
-    headers = {
-        "Accept": "application/json",
-        "Content-Type": "application/json",
-        "X-Subscription-Token": str(brave_api_key),
-    }
-    payload = {
-        "query": query,
-        "count": max(1, int(max_results)),
-        "safesearch": "strict" if safe_search else "off",
-    }
-
-    try:
-        response = requests.post(BRAVE_SEARCH_URL, headers=headers, json=payload, timeout=10)
-        response.raise_for_status()
-        data = response.json() or {}
-
-        web_block = data.get("web") or {}
-        raw_results = web_block.get("results") or []
-
-        results = []
-        for item in raw_results:
-            results.append(
-                _normalize_result(
-                    title=item.get("title") or "",
-                    url=item.get("url") or "",
-                    snippet=item.get("description") or item.get("snippet") or "",
-                    published=item.get("page_age") or item.get("published") or None,
-                )
-            )
-        return results
-    except Exception as e:
-        console.print(f"[bold yellow]Brave search failed:[/bold yellow] {e}")
-        return []
-
-
 def search_web(query: str, max_results: int = 5) -> list:
-    """Search the web using Brave when configured, otherwise DuckDuckGo."""
-    if not query or not str(query).strip():
+    """Search the web using DuckDuckGo."""
+    if not query or not query.strip():
         return []
 
     try:
-        cfg = _get_search_config()
-        brave_api_key = cfg.get("brave_api_key")
-
-        if brave_api_key:
-            brave_results = _search_brave(query, max_results=max_results)
-            if brave_results:
-                return brave_results
-            # Optional upgrade: fallback to DuckDuckGo if Brave fails/empty.
-            return _search_duckduckgo(query, max_results=max_results)
-
         return _search_duckduckgo(query, max_results=max_results)
     except Exception as e:
         console.print(f"[bold yellow]Web search failed:[/bold yellow] {e}")
